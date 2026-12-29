@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Balance the US budget</title>
+<meta name="claude:search" content="An interactive calculator for closing the US federal deficit, with spending cuts in one column and tax changes in the other. You cut each budget line by percent or dollars, see what that would hit, edit or add income tax brackets, adjust corporate, capital gains, payroll, wealth and consumption taxes, and watch the gap close. Deep green and white, with coral for the shortfall. Also a federal budget simulator, deficit game or debt fixer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1714);--ink:light-dark(#10211d,#eaf3ee);--mute:light-dark(#50625c,#a5b8b1);--line:light-dark(#d5dfda,#28403a);--deep:light-dark(#00463c,#003a32);--lime:#e6f5c8;--coral:#ff6f59;--act:light-dark(#00614f,#a9d98b);--cutbg:light-dark(#ffece8,#3a1d18);--cutink:light-dark(#8f2413,#ffb9ac);--taxbg:light-dark(#edf7da,#1d3325);--taxink:light-dark(#1d4a20,#cfeab0);--field:light-dark(#f3f7f5,#142723)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:110px;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+p{margin:0}.num{font-variant-numeric:tabular-nums}
+.band{padding:clamp(24px,3.6vw,52px) max(16px,calc((100vw - 1240px)/2),4vw)}
+.deep{background:var(--deep);color:#fff}
+button{font:600 15px/1.2 Inter,system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+.deep button,.strip button{background:transparent;color:#fff;border-color:rgb(255 255 255/.45)}
+.deep button:hover,.strip button:hover{background:rgb(255 255 255/.14)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{display:grid;gap:22px}
+.hero h1{font-size:clamp(30px,4.4vw,46px)}
+.hero .sub{max-width:64ch;color:#d5e8e0;margin-top:10px}
+.bars{display:grid;gap:14px}
+.bar .cap{display:flex;justify-content:space-between;gap:12px;font-weight:600;margin-bottom:5px}
+.track{display:flex;height:108px;gap:2px}
+.seg{overflow:hidden;background:var(--lime);color:#0d2c25;transition:width .25s;font-size:13px;line-height:1.2;flex:none}
+.seg span{display:block;padding:7px 8px;height:100%;overflow:hidden}
+.seg b{display:block;font-weight:600}.seg.v span{writing-mode:vertical-rl;padding:7px 0;width:100%;display:flex;align-items:center;white-space:nowrap;font-weight:600}
+.rev .seg{background:#fff}.rev .seg.new{background:#8fcf6d}.rev .seg.lost{background:repeating-linear-gradient(135deg,rgb(255 111 89/.75) 0 6px,transparent 6px 12px);color:#fff;border:1px dashed var(--coral)}
+.bar .cap small{font:500 14px Inter,system-ui,sans-serif;color:#d5e8e0}
+.seg.gap{background:var(--coral);color:#2b0a04;font-weight:600}
+.seg.cutseg{background:repeating-linear-gradient(135deg,rgb(230 245 200/.28) 0 6px,transparent 6px 12px);color:#fff;border:1px dashed rgb(230 245 200/.7)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.presets>span{color:#d5e8e0;margin-right:4px}
+</style>
+<header class="band deep hero">
+  <div>
+    <h1>Balance the US budget</h1>
+    <p class="sub">In fiscal 2026 Washington spent $7,396 billion and took in $5,403 billion. Cut on one side, raise on the other, and try to make the two bars meet.</p>
+  </div>
+  <div class="bars" id="bars" aria-hidden="true"></div>
+  <div class="presets"><span>Try a starting point:</span><span id="presets" style="display:contents"></span></div>
+</header>
+
+<style>
+.strip{overflow-x:clip;position:sticky;top:0;z-index:5;background:#002e27;color:#fff;padding:10px max(16px,calc((100vw - 1240px)/2),4vw);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 20px;align-items:center}
+.strip .big{font-size:clamp(21px,2.6vw,30px);white-space:nowrap}
+.strip small{display:block;font:500 13px/1.3 Inter,system-ui,sans-serif;color:#bcd6cc}
+.meter{position:relative;padding-bottom:19px}
+.meter .tr{display:flex;height:14px;background:var(--coral);overflow:hidden;border-radius:3px}
+.meter i{display:block;transition:width .25s}.meter .c{background:var(--lime)}.meter .t{background:#8fcf6d}
+.meter em{position:absolute;top:-3px;height:20px;border-left:2px solid #fff;left:51.5%}
+.meter em span{position:absolute;top:20px;left:0;transform:translateX(-50%);font:500 13px/1 Inter,system-ui,sans-serif;white-space:nowrap;color:#bcd6cc}
+.acts{display:flex;gap:8px}
+@media(max-width:620px){.strip{grid-template-columns:minmax(0,1fr) auto}.meter{grid-column:1/-1;order:3}.acts button{padding:8px 11px}}
+</style>
+<div class="strip" role="region" aria-label="Running total">
+  <div class="big num" aria-live="polite"><span id="left"></span><small id="leftsub"></small></div>
+  <div class="meter"><div class="tr"><i class="c" id="mc"></i><i class="t" id="mt"></i></div><em><span>Deficit down to 3% of GDP</span></em></div>
+  <div class="acts"><button id="undo">Undo</button><button id="reset">Reset</button></div>
+</div>
+
+<style>
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(20px,4vw,56px);align-items:start}
+@media(max-width:660px){.cols{grid-template-columns:minmax(0,1fr);gap:44px}}
+.col>header{border-bottom:3px solid var(--ink);padding-bottom:10px;margin-bottom:6px}
+.col>header h2{font-size:clamp(25px,3vw,34px)}
+.col>header p{color:var(--mute);margin-top:5px;font-size:15px}
+.grp{display:flex;justify-content:space-between;gap:10px;font:700 18px/1.2 "Inter Tight",Inter,sans-serif;padding:26px 0 8px}
+.row{border-top:1px solid var(--line);padding:12px 0 10px}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.top h3{font-size:16.5px;font-weight:600;line-height:1.25}
+.top .v{white-space:nowrap;font-weight:600;text-align:right}
+.top .v s{color:var(--mute);font-weight:400;margin-right:5px}
+.desc{color:var(--mute);font-size:14px;line-height:1.4;margin-top:2px}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--act);cursor:pointer;display:block}
+.ctl{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:15px}
+.f{display:inline-flex;align-items:center;gap:4px;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:0 9px;height:44px}
+.f input{font:500 16px Inter,system-ui,sans-serif;width:4.1em;border:0;background:none;color:inherit;text-align:right;height:100%;outline:0;appearance:textfield;-moz-appearance:textfield}
+.f input::-webkit-inner-spin-button{display:none}
+.f:focus-within{outline:3px solid var(--coral);outline-offset:1px}
+select{font:500 16px Inter,system-ui,sans-serif;width:100%;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 8px;margin-top:8px}
+.more{margin-left:auto;background:none;border:0;color:var(--act);padding:8px 4px;text-decoration:underline;text-underline-offset:3px}
+.hit{font-size:14.5px;line-height:1.45;padding:10px 12px;border-radius:6px;margin-top:8px}
+.hit b{font-weight:600}
+.cut .hit{background:var(--cutbg);color:var(--cutink)}.tax .hit{background:var(--taxbg);color:var(--taxink)}
+.det{font-size:14.5px;padding:8px 0 6px;display:grid;gap:8px}
+.det[hidden],.hit[hidden]{display:none}
+.det b{font-weight:600}
+.ck{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;cursor:pointer;line-height:1.35}
+.ck input{width:20px;height:20px;accent-color:var(--act);margin:0}
+.br{display:grid;grid-template-columns:3.1em minmax(0,1fr) auto;gap:0 10px;align-items:center;padding-top:8px}
+.br strong{font:700 18px "Inter Tight",Inter,sans-serif}
+.br .desc{grid-column:1/-1}
+.cutoffs{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;padding:2px 0 8px;font-size:13.5px}
+.cutoffs .f{display:flex;margin-top:3px}.cutoffs .f input{width:100%;text-align:left}
+.all{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:15px}
+</style>
+<main class="band">
+  <div class="cols">
+    <section class="col cut" id="spending" aria-labelledby="hs">
+      <header><h2 id="hs">Spending</h2><p>Type a percent or a dollar amount; the other follows. A negative number adds spending. Billions, fiscal 2026.</p></header>
+      <div id="spend"></div>
+    </section>
+    <section class="col tax" id="revenue" aria-labelledby="hr">
+      <header><h2 id="hr">Revenue</h2><p>Each change shows a yearly yield once fully phased in, sized to today’s economy. Billions.</p></header>
+      <div id="rev"></div>
+    </section>
+  </div>
+</main>
+
+<style>
+.out h2{font-size:clamp(27px,3.4vw,40px);max-width:34ch}
+.out h3{font-size:20px;margin-bottom:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px clamp(24px,4vw,60px);margin-top:26px}
+@media(max-width:660px){.g2{grid-template-columns:minmax(0,1fr)}}
+.out p.n{color:#d5e8e0;font-size:14.5px;margin-top:10px;max-width:62ch}
+#debt{width:100%;height:270px;display:block}
+.who{display:grid;gap:9px}
+.who div.w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px}
+.who .t{grid-column:1/-1;height:12px;background:rgb(255 255 255/.13);border-radius:2px;overflow:hidden}
+.who .t i{display:block;height:100%;transition:width .25s}
+.checks{display:grid;gap:12px;padding:0;margin:0;list-style:none;font-size:15.5px}
+.checks li{border-top:1px solid rgb(255 255 255/.28);padding-top:11px}
+.checks b{color:var(--lime);font-weight:600}
+</style>
+<section class="band deep out" id="results">
+  <h2 id="verdict"></h2>
+  <div class="g2">
+    <div><h3>Debt compared with the economy</h3><svg id="debt" role="img" aria-label="Debt as a share of GDP to 2036, current path and your plan"></svg>
+      <p class="n">Your changes phase in evenly over five years, and lower debt then trims the interest bill. The current path is CBO’s February 2026 projection plus its later estimate of lost tariff revenue.</p></div>
+    <div><h3>Who feels it first</h3><div class="who" id="who"></div>
+      <p class="n">Each change is counted once, against the group it reaches most directly. Costs spread: a corporate tax reaches workers and shareholders, and a Medicaid cut reaches hospitals.</p></div>
+    <div style="grid-column:1/-1"><h3>Reality checks</h3><ul class="checks" id="checks"></ul></div>
+  </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px clamp(20px,4vw,56px)}
+@media(max-width:660px){.two{grid-template-columns:minmax(0,1fr)}}
+.two h2{font-size:clamp(23px,2.6vw,30px);margin-bottom:8px}
+.two p{color:var(--mute);font-size:15px}
+.hh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.hh label{font-size:14px;font-weight:600}
+.hh .f{display:flex;margin-top:6px}.hh .f input{width:100%;text-align:left}
+.hh select{margin-top:6px}
+#hhout{font:700 clamp(24px,3vw,34px)/1.15 "Inter Tight",Inter,sans-serif;margin:4px 0 6px;color:var(--ink)}
+#plan{margin:12px 0 14px;padding:0;list-style:none}
+#plan li{display:flex;justify-content:space-between;gap:14px;border-top:1px solid var(--line);padding:8px 0;font-size:15px}
+#plan li span:last-child{white-space:nowrap;font-weight:600}
+</style>
+<section class="band two">
+  <div>
+    <h2>What it means for one household</h2>
+    <p>Wages only, one earner, standard deduction. Counts income tax rates, the surtax and payroll taxes, not prices, tariffs or lost benefits.</p>
+    <div class="hh">
+      <label for="wage">Yearly wages<span class="f">$<input id="wage" inputmode="numeric" value="85,000"></span></label>
+      <label for="fs">Filing as<select id="fs"><option value="1">Single</option><option value="2">Married, joint</option></select></label>
+    </div>
+    <p id="hhout" class="num"></p><p id="hhsub"></p>
+  </div>
+  <div>
+    <h2>Your plan</h2>
+    <ul id="plan" class="num"></ul>
+    <button id="copy">Copy plan as text</button>
+  </div>
+</section>
+
+<style>
+.src{border-top:1px solid var(--line);font-size:14.5px;color:var(--mute)}
+.src h2{font-size:21px;color:var(--ink);margin-bottom:12px}
+.src .c{columns:2;column-gap:clamp(20px,4vw,56px)}.src p{margin-bottom:11px;break-inside:avoid}
+.src a{color:var(--act)}.src b{color:var(--ink);font-weight:600}
+@media(max-width:660px){.src .c{columns:1}}
+</style>
+<footer class="band src">
+  <h2>Where the numbers come from</h2>
+  <div class="c">
+    <p><b>Starting point.</b> Fiscal 2026 actuals (October 2025 to September 2026) from the September 2026 Monthly Treasury Statement and CBO’s <a href="https://www.cbo.gov/publication/61986">Monthly Budget Review for fiscal 2026</a>. Lines marked “est.” use CBO’s <a href="https://www.cbo.gov/publication/61882">February 2026 projection</a>, or what remains of the Treasury total after it.</p>
+    <p><b>Tax yields and ready-made cuts.</b> CBO and the Joint Committee on Taxation, <a href="https://www.cbo.gov/publication/62259">Options for Reducing the Deficit: 2027 to 2036</a> (December 2026). Each uses the 2036 figure, when the policy is fully in place, divided by 1.45 for growth in the economy since 2026. Where only a ten-year total was available, it is scaled the same way.</p>
+    <p><b>Bigger changes are extrapolated.</b> CBO scored small steps, such as two points on a rate. Beyond that, this page assumes each extra point raises less as people respond. Treat large moves as rough.</p>
+    <p><b>Income brackets.</b> CBO scores brackets in groups: all seven, the top four and the top two. The split inside each group is this page’s approximation, and so is the income between cutoffs, so moved or added brackets are rougher than rate changes. Above $1 million, income thins out at the pace implied by <a href="https://news.bloombergtax.com/tax-insights-and-commentary/millionaire-tax-would-generate-about-400-billion-in-revenue">Yale Budget Lab scores</a>. Today’s brackets are for <a href="https://www.everycrsreport.com/files/2026-12-10_RL34498_a3a8fac977747db656f32a8cb7237b4623265d94.html">tax year 2027</a>.</p>
+    <p><b>Capital gains.</b> Yield peaks at a combined 33% rate, or 42% if gains are taxed at death, following the <a href="https://budgetmodel.wharton.upenn.edu/p/2019-12-03-the-revenue-maximizing-capital-gains-tax-rate-with-and-without-stepped-up-basis-at-death/">Penn Wharton Budget Model</a>. Other economists put the peak higher.</p>
+    <p><b>Wealth tax.</b> The tax base is from <a href="https://www.warren.senate.gov/imo/media/doc/ultra-millionaire_tax_act_score.pdf">Saez and Zucman’s 2026 estimate</a>, written for the bill’s sponsor. They assume 15% is avoided; critics expect far more. You set that share yourself. There is no CBO score here.</p>
+    <p><b>What is left out.</b> Effects on growth, jobs and state budgets, and most overlap between policies. Interest savings appear in the debt chart, not in the headline gap. Consequence notes are plain-language summaries, not forecasts.</p>
+    <p><b>One quirk of 2026.</b> Tariff receipts were net of about $126 billion in refunds, so part of this gap was a one-off.</p>
+  </div>
+</footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),D=1.45,GDP=32200,DEF=1992.47,SP=7395.8,RV=5403.3,INT=1051.8,OFF=-170.5;
+const T10=x=>x/9/1.24; // option with only a ten-year total
+const f0=x=>Math.round(x).toLocaleString('en-US'),B=x=>'$'+f0(Math.abs(x))+'B',B1=x=>Math.abs(x)<10?'$'+Math.abs(x).toFixed(1)+'B':B(x);
+const mil=x=>x>=10?Math.round(x)+' million':x.toFixed(1)+' million';
+
+/* ---------- spending ---------- */
+const L=[
+['Retirement and health'],
+{id:'ss',n:'Social Security',b:1667.1,w:'ret',d:'Checks for 71.8 million retirees, survivors and disabled workers',
+ eq:p=>`About $${f0(1946*p)} a month off the average $1,946 check.`,
+ t:['Small enough to come from slower cost-of-living raises or trims for higher earners.','Hard to do without touching people already retired. More older people would fall into poverty.','For many older households this is most of their income, so poverty among them would soar.'],
+ f:'It is the largest line, and CBO projects the retirement trust fund runs dry in 2032, which would force cuts anyway.',a:'Workers paid in on the promise of a benefit, and many have no other savings.',
+ o:[['fra','Raise full retirement age to 70, two months per birth year',50/D],['cpi','Slower inflation index (chained CPI), all programs',64.7/D],['hi','Trim new benefits for the higher-earning half',68/D,'ssb'],['uni','One flat benefit at 125% of the poverty line',193/D,'ssb']]},
+{id:'mcr',n:'Medicare',b:1072.6,w:'ret',d:'Health cover for people 65 and over, net of premiums',
+ eq:p=>`About $${f0(p*1072.6e3/69)} a year less for each of roughly 69 million enrollees.`,
+ t:['Within reach through lower payments to insurers and hospitals. Some providers would trim services.','Would need higher premiums or narrower benefits as well as lower payments. Rural hospitals are most exposed.','Many doctors and hospitals would stop taking Medicare, and large bills would move to older patients.'],
+ f:'Its cost is growing faster than any other big program, and Congress’s Medicare advisers say private plans are overpaid.',a:'Payment cuts can close hospitals and shrink the number of doctors who take new patients.',
+ o:[['ma','Cut Medicare Advantage payments (CBO’s largest version)',T10(524)],['pb','Raise Part B premiums',T10(575)],['opd','Lower hospital outpatient payments',T10(183)],['gme','Consolidate and limit doctor-training payments',T10(140)]]},
+{id:'mcd',n:'Medicaid',b:723,w:'low',d:'Health and long-term care for low-income people, shared with states',
+ eq:p=>`Equal to the federal cost of covering about ${mil(67.7*p)} of 67.7 million enrollees.`,
+ t:['States would have to fill the hole, or trim optional benefits and provider pay.','States would drop groups of adults and cut home care. Uninsured rates and unpaid hospital bills would rise.','Coverage would collapse for many poor families, disabled people and nursing home residents.'],
+ f:'States get open-ended matching money, which weakens their reason to control costs.',a:'It pays for about four in ten US births and most long-stay nursing home residents. Cuts also follow those already made in the 2025 law.',
+ o:[['cap','Cap federal spending per state (CBO’s largest version)',T10(729),'mcd'],['fmap','Lower federal matching rates (largest version)',T10(651),'mcd']]},
+{id:'aca',n:'ACA subsidies and children’s health',b:137,e:1,w:'low',d:'Marketplace premium credits and CHIP',
+ eq:p=>`CHIP alone covers 7.2 million children.`,
+ t:['Premiums would rise modestly for people who buy their own cover.','Healthier people would drop out first, pushing premiums up for those who stay.','Marketplace cover would be unaffordable for most current buyers, and states would have to fund children’s cover alone.'],
+ f:'Subsidies flow to insurers and may prop up high premiums.',a:'Self-employed people, early retirees and children have few other options.'},
+{id:'hlth',n:'Medical research and public health',b:165.6,e:1,w:'pub',d:'NIH, CDC, FDA, community clinics, health for federal retirees',
+ eq:p=>`Less for research grants, outbreak response and clinics.`,
+ t:['Fewer new research grants, and slower drug and food safety reviews.','University labs would close projects, and clinics would shorten hours.','Most federally funded medical research would stop, with little warning capacity for outbreaks.'],
+ f:'Some research could be funded by industry, and agencies overlap.',a:'Basic research that companies will not fund feeds most new drugs.'},
+['Defense and veterans'],
+{id:'def',n:'National defense',b:965.2,w:'mil',d:'Troops, operations, weapons and nuclear forces',
+ eq:p=>`CBO’s model cut of about 15% could reach the F-47, the B-21 or munitions stocks. Yours is ${f0(p*100)}%.`,
+ t:['Could come from cancelled programs, base closures and slower purchases.','A smaller force: fewer ships, squadrons and brigades, and fewer commitments abroad.','The US could no longer meet its current alliance commitments. Large job losses near bases and plants.'],
+ f:'The US spends more than the next several countries combined, and the Pentagon has long failed its full audit.',a:'Rivals are building up quickly, and lost shipyards and skills take decades to rebuild.',
+ o:[['dod','CBO’s phased budget cut ($2 trillion over ten years)',293/D],['bbg','Replace the new battleship with destroyers',T10(66)],['f22','Retire the F-22 fleet',T10(44)]]},
+{id:'va',n:'Veterans',b:416.2,w:'vet',d:'Disability pay, health care, education and home loans',
+ eq:p=>`Mostly disability pay and hospital care, so there is little else to cut.`,
+ t:['Longer waits for care, or slower growth in disability pay.','Lower disability checks or tighter eligibility for hundreds of thousands of veterans.','VA hospitals would close and many disabled veterans would lose their main income.'],
+ f:'Costs have grown much faster than the number of veterans, and disability pay ignores income.',a:'These are earned benefits for harm done in service, and they help recruitment.',
+ o:[['vam','Phase out disability pay for higher-income households',T10(511)]]},
+['Support for households'],
+{id:'ret',n:'Federal and military pensions',b:218,e:1,w:'ret',d:'Retired civil servants and service members',
+ eq:p=>`An average cut of ${f0(p*100)}% to pensions already earned.`,
+ t:['Could come from smaller yearly raises.','Would cut pensions already being paid, inviting lawsuits.','Would break contracts with millions of retirees.'],
+ f:'Federal pensions are more generous than most private ones.',a:'Workers accepted lower pay in return for them.'},
+{id:'food',n:'Food aid and school meals',b:137,w:'low',d:'SNAP for 36 million people, school meals, WIC',
+ eq:p=>`If it all came from SNAP, like dropping about ${mil(Math.min(36.1,p*137/100*36.1))} people.`,
+ t:['Smaller monthly benefits or tighter eligibility.','Millions would lose groceries money, about four in ten of them children.','Food banks could not replace this. Child hunger would rise sharply.'],
+ f:'Stricter work rules may move more adults into jobs.',a:'The rolls have already fallen by more than 5 million since the 2025 law.'},
+{id:'cred',n:'Tax credits paid as refunds',b:105,e:1,w:'low',d:'Earned income and child tax credits beyond taxes owed',
+ eq:p=>`Lands on working parents with low pay.`,
+ t:['Smaller refunds for low-wage families.','A raise in the effective tax on low-paid work.','Millions of working families would fall below the poverty line.'],
+ f:'Error rates are high, and the credits work like spending.',a:'They reward work and are among the strongest anti-poverty tools for children.'},
+{id:'ssi',n:'Supplemental Security Income',b:67,e:1,w:'low',d:'Cash for 7.3 million poor elderly or disabled people',
+ eq:p=>`About $${f0(737*p)} a month off an average payment of $737.`,
+ t:['Benefits already sit below the poverty line.','Rent would be out of reach for many recipients.','Homelessness among elderly and disabled people would jump.'],
+ f:'Eligibility could be checked more often.',a:'Recipients have almost no other income or savings.'},
+{id:'ui',n:'Unemployment, cash aid and foster care',b:82,e:1,w:'low',d:'Jobless benefits, TANF, child support, foster care',
+ eq:p=>`Jobless benefits rise by themselves in a recession, when cuts bite hardest.`,
+ t:['Shorter or smaller jobless benefits.','States would cut foster care payments and child care help.','No federal cushion in a downturn, and states left to fund foster care alone.'],
+ f:'States could run and fund these programs themselves.',a:'They steady the economy when jobs vanish.'},
+{id:'hou',n:'Housing aid and other support',b:85.2,e:1,w:'low',d:'Rent vouchers, public housing, heating help',
+ eq:p=>`Only about one in four eligible renters gets help today.`,
+ t:['Fewer new vouchers and longer waiting lists.','Current tenants would lose vouchers, and repairs would stop.','Millions of renters, many elderly or disabled, would face eviction.'],
+ f:'Loosening building rules might lower rents at less cost.',a:'Housing loss raises spending on shelters, health and foster care.'},
+['Public services'],
+{id:'tr',n:'Transportation',b:142.9,w:'pub',d:'Highways, transit, air traffic control, Amtrak',
+ eq:p=>`Most of this goes to states as highway and transit grants.`,
+ t:['Slower repaving and fewer new projects.','Transit systems would cut routes, and bridge repairs would slip.','States would have to double fuel taxes or let roads decay.'],
+ f:'Users and states could pay directly through tolls and fuel taxes.',a:'Deferred repairs cost more later.'},
+{id:'just',n:'Justice, borders and immigration enforcement',b:109.9,w:'pub',d:'FBI, federal courts, prisons, Border Patrol, ICE',
+ eq:p=>`Includes the enforcement funding added in 2025.`,
+ t:['Could reverse part of the 2025 increase.','Fewer agents, slower courts and crowded prisons.','Federal courts and investigations would stall.'],
+ f:'Immigration enforcement money has grown very fast.',a:'Courts already have long backlogs, and border staffing deters smuggling.'},
+{id:'edu',n:'Education, training and social services',b:107.6,w:'pub',d:'Pell Grants, Title I schools, special education, Head Start',
+ eq:p=>`Lands mostly on low-income students and children with disabilities.`,
+ t:['Smaller grants to schools and colleges.','Aides and tutors laid off in poor districts, and smaller Pell Grants.','College out of reach for many, and districts still legally bound to provide special education without the money.'],
+ f:'Schools are mainly a state and local job.',a:'Poor districts cannot raise the money locally.'},
+{id:'env',n:'Energy, environment and public lands',b:78.1,w:'pub',d:'EPA, national parks, dams, flood control, energy programs',
+ eq:p=>`Covers clean water grants, park rangers and flood defenses.`,
+ t:['Deferred park repairs and fewer inspections.','Closed campgrounds, slower toxic cleanups and weaker flood defenses.','Enforcement of clean air and water laws would largely end.'],
+ f:'States and private operators could run more of this.',a:'Pollution and floods cross state lines.'},
+{id:'com',n:'Disaster relief and local development',b:62.4,w:'pub',d:'FEMA aid, block grants, rural development',
+ eq:p=>`Swings from year to year with hurricanes and fires.`,
+ t:['States would share more of each recovery bill.','Smaller disasters would get no federal help.','Hard-hit towns might never rebuild.'],
+ f:'Federal aid can reward building in risky places.',a:'No single state can insure itself against the worst storm.'},
+{id:'ag',n:'Farm programs',b:52.6,w:'pub',d:'Crop insurance, price supports, farm loans',
+ eq:p=>`Most payments go to larger growers of a few main crops.`,
+ t:['Lower price guarantees for commodity growers.','Farm incomes and rural land values would fall.','More farm failures in bad years, and faster consolidation.'],
+ f:'Payments favor large operations and distort planting.',a:'Farming carries weather and price risks that few other trades face.',
+ o:[['agt','End price and income supports (Title I)',T10(99)]]},
+{id:'intl',n:'Foreign aid and diplomacy',b:48,w:'pub',d:'Embassies, humanitarian and military aid',
+ eq:p=>`Ending all of it would close 2.4% of the gap.`,
+ t:['Fewer programs and smaller missions.','Health and food programs abroad would close.','Embassies shut, and influence passes to rivals.'],
+ f:'The money could go to needs at home.',a:'It is a small sum that buys influence and prevents costlier crises.',
+ o:[['ia','CBO’s 25% cut',15/D]]},
+{id:'sci',n:'Science and space',b:39.9,w:'pub',d:'NASA, National Science Foundation, national labs',
+ eq:p=>`Ending all of it would close 2% of the gap.`,
+ t:['Delayed missions and fewer grants.','Cancelled missions, and young scientists leaving the field.','An end to US leadership in space and basic science.'],
+ f:'Private space firms now do more for less.',a:'Research pays back slowly, but widely.'},
+{id:'gov',n:'General government',b:32.3,w:'pub',d:'IRS, Congress, the White House, federal buildings',
+ eq:p=>`The IRS is one of the largest pieces.`,
+ t:['Slower service and fewer audits.','Weaker tax collection, which would lose revenue.','Tax collection would break down and the deficit would grow.'],
+ f:'Many offices and leases are underused.',a:'Each dollar taken from tax enforcement tends to lose more than a dollar.'},
+];
+const LN=L.filter(x=>x.id),CUTTABLE=LN.reduce((a,x)=>a+x.b,0);
+
+/* ---------- revenue ---------- */
+const q=(rk,k,d,P,both)=>{if(d<=0&&!both)return rk/k*d;const c=rk/(k*(1-k/(2*P)));return c*d*(1-d/(2*P))};
+const it=360.2/2933.1/D,G=[(2933.1-763.5)*it,(763.5-353.3)*it,353.3*it];
+const LAW=[[10,G[0]*.257],[12,G[0]*.432],[22,G[0]*.311],[24,G[1]*.765],[32,G[1]*.235],[35,G[2]*.38],[37,G[2]*.62]];
+const TH=[[0,12800,52025,109125,208325,264550,661375],[0,25600,104050,218250,416650,529100,793650]],lawBr=()=>LAW.map((b,i)=>({id:'b'+i,r:b[0],s:TH[0][i],j:TH[1][i]})),LB=lawBr();
+/* Taxable income above any cutoff, for single (s) and joint (j) filers. It matches the CBO-based
+   amounts at today's cutoffs and is interpolated between them; above the top one it thins out at
+   the pace implied by Yale Budget Lab scores of new brackets at $1 million and $5 million. */
+const JS=[.58,.55,.62,.7,.7,.55,.72],TAIL=.64,ABOVE={s:[],j:[]};
+['s','j'].forEach((f,k)=>{let c=0;for(let i=6;i>=0;i--){c+=LAW[i][1]*50*(k?JS[i]:1-JS[i]);ABOVE[f][i]=c}});
+const above=(f,y)=>{const t=TH[f==='j'?1:0],A=ABOVE[f];if(y===Infinity)return 0;let i=6;while(i&&t[i]>y)i--;
+ if(i===6)return A[6]*(y/t[6])**-TAIL;if(!i)return A[0]*(A[1]/A[0])**(y/t[1]);return A[i]*(y/t[i])**(Math.log(A[i+1]/A[i])/Math.log(t[i+1]/t[i]))};
+const ord=(a,b)=>a.s-b.s||a.j-b.j;
+/* the bracket that applies at income y: the last one, in order, whose cutoff has been passed */
+const at=(l,f,y)=>[...l].sort(ord).reduce((m,b)=>b[f]<=y?b:m,null);
+const drop=()=>{for(const f of['s','j']){let m=null;for(const y of S.br.map(b=>b[f]).sort((a,b)=>a-b)){const b=at(S.br,f,y);if(m&&b.r<m.r)return[f,y,m.r,b.r];m=b}}};
+const brCalc=()=>{const o={tot:0,mid:0,top:0,per:{}};for(const f of['s','j']){const e=[...new Set([...LB,...S.br].map(b=>b[f]))].sort((a,b)=>a-b);
+ e.forEach((lo,i)=>{const hi=e[i+1]??Infinity,o0=at(LB,f,lo).r,n=at(S.br,f,lo);if(n.r===o0)return;const y=q((above(f,lo)-above(f,hi))*.02,2,n.r-o0,70-o0);o.tot+=y;o[lo>=LB[3][f]?'top':'mid']+=y;o.per[n.id]=(o.per[n.id]||0)+y})}return o};
+const taxOn=(l,f,ti)=>{const e=[...new Set(l.map(b=>b[f]))].sort((a,b)=>a-b);return e.reduce((a,lo,i)=>a+Math.max(0,Math.min(ti,e[i+1]??1e15)-lo)*at(l,f,lo).r/100,0)};
+const brKey=l=>l.map(b=>[b.r,b.s,b.j].join()).join(';'),brChanged=()=>brKey(S.br)!==brKey(LB);
+const pt=x=>(x>0?'+':'')+(+x.toFixed(2))+(Math.abs(x)===1?' point':' points');
+const R=[
+['Income tax',2845.5],
+{id:'br',n:'Income tax brackets',k:'br'},
+{id:'sur',n:'Surtax on high incomes',k:'r',min:0,max:10,st:.5,u:'%',z:0,w:x=>x.sel.sur==='2'?'mid':'top',d:'An extra tax on all income above a line, gains included',
+ sel:[['0','Above $300,000 single, $600,000 joint',455.4],['1','Above $100,000 single, $200,000 joint',1191.2],['2','Above $20,000 single, $40,000 joint',3157.7]],
+ y:(v,s)=>q(R.sur.sel[+s][2]*386.2/3157.7/D,2,v,30),h:(v,s)=>s==='2'?'Reaches most working households.':s==='1'?'Reaches roughly the upper fifth, including many two-income families.':'Reaches a few percent of households.',
+ f:'Hard to dodge, since it ignores deductions and covers investment income.',a:'Stacks on existing rates and can discourage work and investment.'},
+{id:'item',n:'Itemized deductions',k:'s',w:'top',d:'Mortgage interest, charity, state and local taxes',sel:[['0','Keep as they are',0],['1','Cap the benefit at 22 cents per dollar',711.2],['2','End them all',1242.1],['3','End them and the state-tax workaround',1483.5]],
+ y:(v,s)=>R.item.sel[+s][2]*142.6/1242.1/D,h:()=>'Mostly higher earners, homeowners with big mortgages, and people in high-tax states. Charities could lose gifts.',
+ f:'Deductions are worth most to those with the highest rates.',a:'They support giving and home ownership, and offset state taxes already paid.'},
+{id:'hlt',n:'Tax break for workplace health cover',k:'s',w:'mid',d:'Premiums paid by employers are untaxed today',sel:[['0','Keep it',0],['1','Limit it to $15,200 single, $37,500 family',139.7],['2','Limit it to $12,000 single, $29,100 family',235.3]],
+ y:(v,s)=>R.hlt.sel[+s][2]/D,h:()=>'Workers with generous plans pay more tax. Many would move to cheaper plans, and some employers would drop cover.',
+ f:'Economists on both sides say it inflates health costs.',a:'It hits union members, older workforces and people in costly areas.'},
+{id:'rt',n:'Lower retirement savings limits',k:'c',val:28.3/D,w:'top',d:'401(k) limit to $21,000, IRA to $6,000, no catch-ups',h:()=>'Mostly savers who already reach today’s limits.',f:'The break goes largely to people who would save anyway.',a:'It makes catching up later in life harder.'},
+['Investment and wealth',0],
+{id:'cg',n:'Capital gains and dividends',k:'r',min:0,max:45,st:.5,u:'%',z:20,w:'top',d:'Top rate, before the 3.8% investment tax. Lower rates move with it.',
+ y:v=>q(17.2/D,2,v-20,S.sel.death==='2'?18.2:9.2,true),h:v=>{const pk=S.sel.death==='2'?38.2:29.2;return v>pk?`Past the point (about ${Math.round(pk)}%) where a higher rate brings in less, because people hold assets instead of selling.${S.sel.death==='2'?'':' Taxing gains at death, below, moves that point up.'}`:v<20?'The gain goes mostly to the highest-income households.':'Mostly the top few percent, who own most taxable shares. Some will delay selling.'},
+ f:'Income from wealth is taxed less than income from work.',a:'It taxes savings twice and can slow investment.'},
+{id:'death',n:'Untaxed gains at death',k:'s',w:'top',d:'Today heirs owe nothing on growth before they inherit',sel:[['0','Keep today’s step-up',0],['1','Heirs pay when they sell',51.5],['2','Tax gains on the final return',114.5]],
+ y:(v,s)=>R.death.sel[+s][2]/D,h:()=>'Families passing on appreciated homes, shares and businesses. Family farms may need extra time to pay.',f:'A large share of big fortunes is never taxed as income.',a:'Heirs may have to sell property or a business to pay.'},
+{id:'wt',n:'Wealth tax above $50 million',k:'r',min:0,max:8,st:.25,u:'%',z:0,w:'top',d:'Yearly tax on net worth, about 260,000 families',
+ y:v=>v*266*(1-S.tax.av/100),h:()=>'Must be valued each year, including private firms and art. The Supreme Court might strike it down.',f:'It reaches fortunes that the income tax misses.',a:'Several European countries repealed theirs over low yields and flight.'},
+{id:'wb',n:'Extra wealth tax above $1 billion',k:'r',min:0,max:8,st:.25,u:'%',z:0,w:'top',d:'On top of the line above',y:v=>v*72.5*(1-S.tax.av/100),h:()=>'Fewer than 1,000 people. At high rates, fortunes shrink and so does the yield over time.',f:'Billionaire wealth has grown much faster than the economy.',a:'Founders may have to sell control or leave.'},
+{id:'av',n:'Share of the wealth tax avoided',k:'r',min:0,max:90,st:1,u:'%',z:33,w:null,d:'Sponsors’ economists say 15%. The Tax Foundation used 33%.',y:()=>0},
+{id:'ci',n:'Tax carried interest as pay',k:'c',val:22.9/D,w:'top',d:'Fund managers’ share of profits',h:()=>'Private equity, venture and hedge fund managers.',f:'It is pay for work, taxed as if it were an investment.',a:'Partners take real risk, and some deals may not happen.'},
+{id:'ni',n:'Close the 3.8% tax gap for business owners',k:'c',val:41.9/D,w:'top',d:'Active owners of S corporations and partnerships',h:()=>'High-income owners who now pay neither Medicare tax nor investment tax on profits.',f:'Similar incomes would pay similar tax.',a:'It raises tax on successful private businesses.'},
+{id:'ftt',n:'Tax on financial trades (0.01%)',k:'c',val:48/D,w:'biz',d:'Stocks, bonds and derivatives',h:()=>'High-frequency traders most, and a sliver from pension and index funds. Markets would dip at first.',f:'Tiny for long-term savers.',a:'Trading could become thinner and costlier.'},
+['Payroll taxes',1811.8],
+{id:'cap',n:'Social Security tax cap',k:'s',w:'top',d:'The 12.4% tax stops at $192,300 of pay in 2027',sel:[['0','Keep the cap',0],['1','Tax all pay, no extra benefits',225.6],['2','Tax all pay, with extra benefits',208.7]],
+ y:(v,s)=>R.cap.sel[+s][2]/D,h:(v,s)=>`About 6% of workers. Pushes back the Social Security trust funds’ exhaustion from 2033 to ${s==='1'?2049:2044}.`,f:'Lower earners pay on every dollar, high earners do not.',a:'Adds 12.4 points to rates on high pay and loosens the link between taxes and benefits.'},
+{id:'pt',n:'New payroll tax on all pay',k:'r',min:0,max:8,st:.25,u:'%',z:0,w:'mid',d:'Paid by employees from the first dollar',y:v=>q(330.3/D,2,v,40),h:v=>`A worker on $60,000 pays $${f0(600*v)} more a year.`,f:'A broad base raises a lot at a low rate.',a:'Hits low earners from the first dollar.'},
+['Business and trade',554.6],
+{id:'corp',n:'Corporate tax rate',k:'r',min:0,max:40,st:.5,u:'%',z:21,w:'biz',d:'Raised $381B in 2026. The rate was 35% until 2018.',y:v=>v<21?-(11.38*(21-v)+.323*(21-v)**2):q(33/D,2,v-21,30),h:v=>v<21?'Shareholders gain most, with some lift to investment and wages.':'Shareholders first, then workers through slower wage growth.',f:'Profits are near record highs as a share of the economy.',a:'A higher rate can push investment and profits abroad.'},
+{id:'gil',n:'Tax foreign profits at the full rate',k:'c',val:54.1/D,w:'biz',d:'Ends the reduced rate for US multinationals',h:()=>'Large tech and drug companies above all.',f:'Removes a reward for booking profits abroad.',a:'US firms could be outbid by foreign rivals.'},
+{id:'tf',n:'Tariffs on all imports',k:'r',min:-10,max:20,st:.5,u:' pts',z:0,w:'mid',d:'Change from today’s average of about 10%',y:v=>Math.max(-173.2,q(54.5/D,2,v,22)),h:v=>v<0?'Lower prices for shoppers and importers. Protected industries lose cover.':'Higher prices, which weigh most on lower-income shoppers. Trading partners may retaliate.',f:'Can protect strategic industries.',a:'Acts as a sales tax on goods and invites retaliation.'},
+['Consumption',105.9],
+{id:'vat',n:'Value-added tax',k:'r',min:0,max:20,st:.5,u:'%',z:0,w:'mid',d:'A national sales tax, used by almost every other rich country',sel:[['0','On nearly everything',580],['1','Exempt groceries, health, housing and college',370]],y:(v,s)=>q(R.vat.sel[+s][2]/D,5,v,50),h:v=>`A one-time price rise of up to about ${+v.toFixed(1)}%. Weighs most on people who spend all they earn, unless paired with a rebate.`,f:'Raises the most with the least drag on saving.',a:'Regressive, and an easy lever for bigger government.'},
+{id:'co',n:'Carbon tax',k:'r',min:0,max:100,st:5,u:'/ton',pre:'$',z:0,w:'mid',d:'On energy emissions, rising 5% a year',y:v=>q(127.3/D,25,v,160),h:v=>`Adds roughly ${f0(v*.89)} cents to a gallon of gas, plus higher power bills. Coal regions hit hardest.`,f:'Cuts emissions at the lowest cost.',a:'Falls harder on rural and lower-income homes.'},
+{id:'gas',n:'Federal gas tax',k:'r',min:0,max:60,st:1,u:'¢',pre:'+',z:0,w:'mid',d:'Extra cents a gallon. It has been 18.4¢ since 1993.',y:v=>(2.543*v-.01489*v*v)/D,h:v=>`About $${f0(v*5)} a year for a driver who uses 500 gallons.`,f:'Drivers pay for the roads they use.',a:'Hits long rural commutes, and electric cars pay nothing.'},
+{id:'sin',n:'Higher alcohol and tobacco taxes',k:'c',val:16.6/D,w:'mid',d:'25¢ per ounce of alcohol, tobacco up 50%',h:()=>'Smokers and heavy drinkers. Fewer early deaths.',f:'Improves health while raising money.',a:'Takes a larger share from low incomes.'},
+];
+const RL=R.filter(x=>x.id);RL.forEach(x=>R[x.id]=x);
+const TOPS={top:'Higher earners and the wealthy',biz:'Corporations and investors',mid:'Most taxpayers and shoppers'},CUTS={ret:'Retirees',low:'Lower-income households',vet:'Veterans',mil:'The military',pub:'Users of public services'};
+
+/* ---------- state ---------- */
+const blank=()=>{const s={cut:{},opt:{},tax:{},sel:{},on:{},br:lawBr()};LN.forEach(x=>s.cut[x.id]=0);RL.forEach(x=>{if(x.k==='r')s.tax[x.id]=x.z;if(x.sel)s.sel[x.id]='0'});return s};
+let S=blank(),hist=[],last=JSON.stringify(S);
+const load=o=>{const s=blank();if(Array.isArray(o?.br)&&o.br.length)s.br=o.br.map((b,i)=>({id:/^\w+$/.test(b.id)?b.id:'x'+i,r:+b.r||0,s:+b.s||0,j:+b.j||0}));else if(o?.tax)s.br.forEach(b=>{if(b.id in o.tax)b.r=+o.tax[b.id]});for(const k in s)if(k!=='br'&&o&&o[k])for(const j in o[k])if(k==='opt'||k==='on'||j in s[k])s[k][j]=o[k][j];S=s};
+const optSum=x=>(x.o||[]).reduce((a,o)=>a+(S.opt[o[0]]?o[2]:0),0);
+const cutOf=x=>Math.min(x.b,x.b*S.cut[x.id]/100+optSum(x));
+const taxOf=x=>x.k==='br'?brCalc().tot:x.k==='c'?(S.on[x.id]?x.val:0):x.y(S.tax[x.id],S.sel[x.id]);
+
+/* ---------- build ---------- */
+const det=x=>`<div class="det" id="d-${x.id}" hidden>${(x.o||[]).length?`<b>Ready-made cuts, scored by CBO</b>${x.o.map(o=>`<label class="ck"><input type="checkbox" id="o-${o[0]}" data-o="${o[0]}" data-g="${o[3]||''}"><span>${o[1]}</span><span class="num">${B1(o[2])}</span></label>`).join('')}`:''}<p><b>Case for:</b> ${x.f}</p><p><b>Case against:</b> ${x.a}</p></div>`;
+const more=x=>x.f?`<button class="more" data-d="${x.id}" aria-expanded="false" aria-controls="d-${x.id}">${x.o?'Options and arguments':'Arguments'}</button>`:'';
+$('spend').innerHTML=L.map(x=>Array.isArray(x)?`<div class="grp">${x[0]}</div>`:`<div class="row"><div class="top"><h3>${x.n}</h3><span class="v num" id="v-${x.id}"></span></div><p class="desc">${x.d}${x.e?' (est.)':''}</p>
+<input type="range" min="0" max="100" step="1" id="r-${x.id}" data-c="${x.id}" aria-label="Cut ${x.n}, percent">
+<div class="ctl">Cut <span class="f"><input type="number" step="any" id="p-${x.id}" data-c="${x.id}" aria-label="Cut ${x.n}, percent">%</span> or <span class="f">$<input type="number" step="any" id="m-${x.id}" data-m="${x.id}" aria-label="Cut ${x.n}, billions of dollars">B</span>${more(x)}</div>
+<div class="hit" id="h-${x.id}" hidden></div>${det(x)}</div>`).join('')+`<div class="grp">Not on the table</div><div class="row"><div class="top"><h3>Interest on the debt</h3><span class="v num">$1,052B</span></div><p class="desc">Must be paid. It only falls as borrowing does, which the debt chart below shows.</p></div><div class="row"><div class="top"><h3>Offsetting receipts</h3><span class="v num">−$170B</span></div><p class="desc">Fees, premiums and payments that the government counts as negative spending.</p></div>`;
+const sel=x=>x.sel?`<select id="s-${x.id}" data-s="${x.id}" aria-label="${x.n}">${x.sel.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`:'';
+$('rev').innerHTML=R.map(x=>Array.isArray(x)?`<div class="grp"><span>${x[0]}</span>${x[1]?`<span class="num">${B(x[1])} now</span>`:''}</div>`:
+x.k==='br'?`<div class="row"><div class="top"><h3>${x.n}</h3><span class="v num" id="v-br"></span></div><p class="desc">Rate on each slice of taxable income. A higher rate applies only to the income inside that slice.</p>
+<div class="all">All brackets <button data-all="-1">−1 point</button><button data-all="1">+1 point</button></div>
+<div id="brs"></div>
+<div class="all"><button id="bradd">Add a bracket</button><button id="bredit" aria-pressed="false">Edit cutoffs</button><button id="brlaw">Restore today’s brackets</button></div>
+<div class="hit" id="h-br" hidden></div></div>`:
+`<div class="row"><div class="top"><h3>${x.n}</h3><span class="v num" id="v-${x.id}"></span></div><p class="desc">${x.d}</p>${sel(x)}
+${x.k==='r'?`<input type="range" min="${x.min}" max="${x.max}" step="${x.st}" id="r-${x.id}" data-t="${x.id}" aria-label="${x.n}">`:''}
+<div class="ctl">${x.k==='r'?`<span class="f">${x.pre||''}<input type="number" step="any" min="${x.min}" max="${x.max}" id="n-${x.id}" data-t="${x.id}" aria-label="${x.n}">${x.u}</span>${x.z?`<span class="desc">${x.id==='av'?'':'now '+x.z+x.u}</span>`:''}`:x.k==='c'?`<label class="ck" style="grid-template-columns:24px auto"><input type="checkbox" id="c-${x.id}" data-k="${x.id}"><span>Include it</span></label>`:''}${more(x)}</div>
+${x.id==='av'?'':`<div class="hit" id="h-${x.id}" hidden></div>`}${x.f?det(x):''}</div>`).join('');
+
+let ed=false,sig='';
+function drawBr(){
+ const k=S.br.map(b=>b.id).join()+ed;if(k!==sig){sig=k;const fo=document.activeElement?.id;
+ $('brs').innerHTML=S.br.map(b=>{const L0=LB.find(l=>l.id===b.id),nm=L0?L0.r+'%':'New',first=!b.s&&!b.j;return`<div class="br"><strong class="num">${nm}</strong><input type="range" min="0" max="70" step=".5" id="r-${b.id}" data-b="${b.id}" data-f="r" aria-label="Rate for the ${nm} bracket"><span class="f"><input type="number" step="any" id="n-${b.id}" data-b="${b.id}" data-f="r" aria-label="Rate for the ${nm} bracket">%</span><p class="desc num" id="y-${b.id}"></p>${ed&&!first?`<div class="cutoffs">${[['s','Single, above'],['j','Joint, above']].map(([f,t])=>`<label for="${f}-${b.id}">${t}<span class="f">$<input inputmode="numeric" autocomplete="off" id="${f}-${b.id}" data-b="${b.id}" data-f="${f}"></span></label>`).join('')}<button data-rm="${b.id}" aria-label="Remove the ${nm} bracket">Remove</button></div>`:''}</div>`}).join('');
+ if(fo&&fo!==document.activeElement?.id)$(fo)?.focus()}
+ const c=brCalc();S.br.forEach(b=>{const L0=LB.find(l=>l.id===b.id),y=c.per[b.id]||0;put('r-'+b.id,b.r);put('n-'+b.id,+b.r.toFixed(2));if($('s-'+b.id)){put('s-'+b.id,f0(b.s));put('j-'+b.id,f0(b.j))}
+ $('y-'+b.id).textContent=(b.s||b.j?`Above $${f0(b.s)} single, $${f0(b.j)} joint`:'From the first taxable dollar')+(L0&&(L0.s!==b.s||L0.j!==b.j)?` (today $${f0(L0.s)}, $${f0(L0.j)})`:'')+(Math.abs(y)>.04?`. ${y>0?'+':'−'}${B1(y)}`:'')});
+ $('bredit').textContent=ed?'Done editing':'Edit cutoffs';$('bredit').setAttribute('aria-pressed',ed);$('brlaw').hidden=!brChanged();return c}
+/* ---------- presets ---------- */
+const PRE=[['Same cut for everything',s=>LN.forEach(x=>s.cut[x.id]=100*DEF/CUTTABLE)],
+['Spare the big four',s=>{const four=['ss','mcr','def','va'],r=LN.filter(x=>!four.includes(x.id)),t=r.reduce((a,x)=>a+x.b,0);r.forEach(x=>s.cut[x.id]=100*DEF/t)}],
+['High earners and business only',s=>{s.br[5].r=45;s.br[6].r=50;Object.assign(s.tax,{cg:28,wt:2,wb:1,corp:28});Object.assign(s.sel,{item:'3',death:'2',cap:'1'});Object.assign(s.on,{ci:1,ni:1,ftt:1,gil:1,rt:1})}],
+['Half cuts, half taxes',s=>{Object.assign(s.tax,{vat:10,corp:28});s.sel.cap='1';s.on.ci=1;const t=RL.reduce((a,x)=>a+taxOf(x),0);LN.forEach(x=>s.cut[x.id]=100*(DEF-t)/CUTTABLE)}]];
+$('presets').innerHTML=PRE.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('');
+
+/* ---------- render ---------- */
+const put=(id,v)=>{const e=$(id);if(e&&e!==document.activeElement)e.value=v};
+const seg=(n,v,t,c='',l='',val=v)=>{if(v<=.5)return'';{const px=v/t*$('bars').clientWidth;return`<div class="seg ${c} ${px<82?'v':''}" style="width:calc(${v/t*100}% - 2px)" title="${n}: ${l||B(val)}"><span>${px<16?'':px<82?l||n:`<b>${l||n}</b>${l?n:B(val)}`}</span></div>`}};
+function render(){
+ let cuts=0,tax=0;const who={},plan=[];
+ for(const x of LN){const c=cutOf(x),p=c/x.b;cuts+=c;who[x.w]=(who[x.w]||0)+c;
+  put('r-'+x.id,S.cut[x.id]);put('p-'+x.id,+S.cut[x.id].toFixed(1));put('m-'+x.id,+(x.b*S.cut[x.id]/100).toFixed(1));
+  $('v-'+x.id).innerHTML=Math.abs(c)>.04?`<s>${f0(x.b)}</s>${B(x.b-c)}`:B(x.b);
+  const h=$('h-'+x.id);h.hidden=Math.abs(c)<.04;
+  if(!h.hidden){const o=optSum(x);h.innerHTML=c<0?`<b>Adds ${B1(c)}</b> to the gap.`:`<b>Saves ${B1(c)}, ${(c/DEF*100).toFixed(1)}% of the gap.</b> ${x.eq(p)} ${p>=.995?'This ends the program. ':''}${x.t[p<=.1?0:p<=.35?1:2]}${o?` Includes ${B1(o)} from CBO options.`:''}`;plan.push([x.n+(c<0?' (more)':' cut '+(p*100).toFixed(p<.1?1:0)+'%'),c])}
+  (x.o||[]).forEach(o=>$('o-'+o[0]).checked=!!S.opt[o[0]]);
+ }
+ const bc=drawBr(),ty=bc.tot;tax+=ty;who.mid=(who.mid||0)+bc.mid;who.top=(who.top||0)+bc.top;
+ $('v-br').textContent=Math.abs(ty)>.04?(ty>0?'+':'−')+B1(ty):'';
+ const lo=Math.abs(bc.mid)>.04,hiB=Math.abs(bc.top)>.04;
+ const dr=drop();$('h-br').hidden=!lo&&!hiB&&!dr;$('h-br').innerHTML=(dr?`<b>The rate falls from ${+dr[2].toFixed(2)}% to ${+dr[3].toFixed(2)}% above $${f0(dr[1])} for ${dr[0]==='s'?'single':'joint'} filers.</b> If the higher rate should carry on upward, remove or raise the brackets above it. `:'')+(lo?'Part of this falls on income below $109,125 single or $218,250 joint, so it reaches most income taxpayers, high earners included. ':'')+(hiB?'Part of this falls on income above $109,125 single or $218,250 joint, roughly the upper fifth or less.':'');
+ if(Math.abs(ty)>.04)plan.push([`Income tax brackets: ${S.br.length} brackets, top rate ${+at(S.br,'s',1e15).r.toFixed(2)}%`,ty]);
+ for(const x of RL){if(x.k==='br')continue;const y=taxOf(x);tax+=y;
+  if(x.k==='r'){put('r-'+x.id,S.tax[x.id]);put('n-'+x.id,+S.tax[x.id].toFixed(2))}if(x.sel)put('s-'+x.id,S.sel[x.id]);if(x.k==='c')$('c-'+x.id).checked=!!S.on[x.id];
+  if(x.id==='av')continue;const on=Math.abs(y)>.04;
+  $('v-'+x.id).textContent=on?(y>0?'+':'−')+B1(y):'';
+  const h=$('h-'+x.id);h.hidden=!on;if(on){h.innerHTML=`<b>${(Math.abs(y)/DEF*100).toFixed(1)}% of the gap${y<0?', the wrong way':''}.</b> ${x.h(S.tax[x.id],S.sel[x.id])}`;const w=typeof x.w==='function'?x.w(S):x.w;who[w]=(who[w]||0)+y;
+   plan.push([x.n+(x.k==='r'?`: ${x.pre||''}${+S.tax[x.id].toFixed(2)}${x.u}`:x.sel?': '+x.sel[+S.sel[x.id]][1].toLowerCase():''),y])}
+ }
+ const left=DEF-cuts-tax,sp=SP-cuts,rv=RV+tax;
+ $('left').textContent=Math.abs(left)<3?'Balanced':left>0?B(left)+' to go':B(left)+' surplus';
+ $('leftsub').textContent=`${B(cuts)} ${cuts<0?'more spending':'cut'}, ${B(tax)} ${tax<0?'less tax':'more tax'}`;
+ const k=100/Math.max(DEF,Math.max(cuts,0)+Math.max(tax,0));$('mc').style.width=Math.max(0,cuts)*k+'%';$('mt').style.width=Math.max(0,tax)*k+'%';
+ document.querySelector('.meter em').style.left=(DEF-.03*GDP)*k+'%';
+ /* hero bars */
+ const by=(...ids)=>ids.reduce((a,i)=>{const x=LN.find(l=>l.id===i);return a+x.b-cutOf(x)},0),mx=Math.max(SP,sp,rv);
+ const sum=l=>l.reduce((a,i)=>a+taxOf(R[i]),0),src=[['Income tax',2845.5,['br','sur','item','hlt','rt','cg','death','ci','ni']],['Payroll tax',1811.8,['cap','pt']],['Corporate',381.4,['corp','gil']],['Other',364.6,['tf','gas','sin']]].map(([n,b,l])=>[n,b,sum(l)]),nw=sum(['wt','wb','ftt','vat','co']);
+ const lost=src.reduce((a,x)=>a+Math.max(0,-x[2]),0),show=left>=lost;
+ const srcs=src.map(([n,b,d])=>seg(n,b+Math.min(0,d),mx)+(d>0?seg(n+' increase',d,mx,'new','+'+B1(d)):show?seg(n+' reduction',-d,mx,'lost','−'+B1(d)):'')).join('');
+ $('bars').innerHTML=`<div class="bar"><div class="cap"><span>Spending</span><span class="num">${B(sp)}${Math.abs(cuts)>.5?` <small>${cuts>0?'down':'up'} ${B(cuts)}</small>`:''}</span></div><div class="track">${seg('Social Security',by('ss'),mx)}${seg('Medicare',by('mcr'),mx)}${seg('Other health',by('mcd','aca','hlth'),mx)}${seg('Defense',by('def'),mx)}${seg('Veterans',by('va'),mx)}${seg('Household aid',by('ret','food','cred','ssi','ui','hou'),mx)}${seg('Services',by('tr','just','edu','env','com','ag','intl','sci','gov')+OFF,mx)}${seg('Interest',INT,mx)}${seg('Cut',cuts,mx,'cutseg')}</div></div>
+ <div class="bar rev"><div class="cap"><span>Revenue</span><span class="num">${B(rv)}${Math.abs(tax)>.5?` <small>${tax>0?'up':'down'} ${B(tax)}</small>`:''}</span></div><div class="track">${srcs}${seg('New taxes',nw,mx,'new')}${left>3?seg('Shortfall',show?left-lost:left,mx,'gap','',left):''}</div></div>`;
+ /* results */
+ const share=cuts+tax>0?Math.round(Math.max(0,cuts)/(Math.max(0,cuts)+Math.max(0,tax))*100):0;
+ $('verdict').textContent=cuts+tax<=.5&&!plan.length?'Nothing changed yet: the gap is 6.2% of the economy':left>3?`Your plan closes ${Math.round((cuts+tax)/DEF*100)}% of the gap, leaving a deficit of ${(left/GDP*100).toFixed(1)}% of GDP`:Math.abs(left)<=3?`Balanced: ${share}% cuts and ${100-share}% taxes`:`A surplus of ${B(left)}: ${share}% cuts and ${100-share}% taxes`;
+ const wm=Math.max(100,...Object.values(who).map(Math.abs));
+ $('who').innerHTML=Object.entries({...CUTS,...TOPS}).map(([k,n])=>{const v=who[k]||0;return`<div class="w"><span>${n}</span><span class="num">${v<-.5?'gains ':''}${B(v)}</span><div class="t"><i style="width:${Math.abs(v)/wm*100}%;background:${v<0?'#fff':k in CUTS?'#e6f5c8':'#8fcf6d'}"></i></div></div>`}).join('');
+ const oldTop=37+3.8,newTop=at(S.br,'s',1e15).r+3.8+S.tax.sur+(S.sel.cap!=='0'?12.4:0)+S.tax.pt,ch=[];
+ ch.push(`<b>Federal tax on the last dollar of very high pay: ${oldTop.toFixed(1)}% today, ${newTop.toFixed(1)}% in your plan.</b> Counts income, Medicare and Social Security taxes, both halves of the latter, before state tax.`);
+ const g=(cuts+tax)/GDP*100;if(g>1)ch.push(`<b>This takes ${g.toFixed(1)}% of GDP out of the economy each year.</b> ${g>3?'Done all at once, that would very likely cause a recession, which would widen the deficit again. Any real plan would spread it over years.':'Spread over a few years, the economy could probably absorb it.'}`);
+ const nt=(bc.top>.04?2:0)+(S.tax.sur>0)+(S.tax.cg>20)+(S.sel.cap!=='0')+(S.tax.wt>0)+(S.sel.item!=='0');if(nt>=4)ch.push('<b>Several of your taxes fall on the same people.</b> Yields are simply added here. Together they would raise less, because each one shrinks the base for the others.');
+ if(S.cut.gov>20)ch.push('<b>Your cut to general government includes the IRS.</b> Weaker collection would cost some of the revenue you are counting on.');
+ if(LN.filter(x=>cutOf(x)/x.b>.5).length)ch.push(`<b>You cut ${LN.filter(x=>cutOf(x)/x.b>.5).map(x=>x.n).join(', ')} by more than half.</b> Most of these need new laws, not just a smaller budget.`);
+ const rest=LN.filter(x=>!['ss','mcr','def','va'].includes(x.id)).reduce((a,x)=>a+x.b,0);
+ ch.push(`<b>Without touching Social Security, Medicare, defense, veterans or taxes,</b> balancing would mean cutting everything else by ${Math.round(DEF/rest*100)}%.`);
+ $('checks').innerHTML=ch.map(c=>`<li>${c}</li>`).join('');
+ $('plan').innerHTML=plan.length?plan.sort((a,b)=>b[1]-a[1]).map(p=>`<li><span>${p[0]}</span><span>${p[1]<0?'−':''}${B1(p[1])}</span></li>`).join(''):'<li><span>No changes yet. Move a slider or pick a starting point at the top.</span><span></span></li>';
+ $('undo').disabled=!hist.length;
+ P={cuts,tax,left,plan};home();debt();
+}
+let P={};
+const PATH=y=>100+2.2*y; // CBO: 120% in 2036, plus about 2 points from lost tariffs
+function debt(){
+ const e=$('debt'),W=e.clientWidth||500,H=270,p=(P.cuts+P.tax)/GDP*100,a=[100];let d=0;
+ for(let y=1;y<=10;y++){d=d*1.036/1.038-p*Math.min(1,y/5);a.push(PATH(y)+d)}
+ const lo=Math.min(60,Math.floor(Math.min(...a)/20)*20),hi=Math.max(140,Math.ceil(Math.max(...a)/20)*20),X=y=>38+(W-38-64)*y/10,Y=v=>14+(H-44)*(hi-v)/(hi-lo),ln=f=>[...Array(11)].map((_,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(f(i)).toFixed(1)}`).join('');
+ const st=(hi-lo)>120?40:20;let s='';for(let v=lo;v<=hi;v+=st)s+=`<line x1="38" x2="${W-64}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity="${v===0?.6:.18}"/><text x="32" y="${Y(v)+4}" text-anchor="end" fill="#d5e8e0" font-size="13">${v}</text>`;
+ [0,5,10].forEach(i=>s+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" fill="#d5e8e0" font-size="13">${2026+i}</text>`);
+ const same=Math.abs(a[10]-122)<.6;let y1=Y(122),y2=Y(a[10]);if(!same&&Math.abs(y1-y2)<34){const m=(y1+y2)/2,u=y1<y2?-1:1;y1=m+17*u;y2=m-17*u}
+ s+=`<path d="${ln(PATH)}" fill="none" stroke="#ff6f59" stroke-width="3" ${same?'':'stroke-dasharray="6 5"'}/>`+(same?'':`<path d="${ln(i=>a[i])}" fill="none" stroke="#e6f5c8" stroke-width="4"/>`);
+ const lab=(y,t,v,c)=>`<text x="${W-58}" y="${y-2}" fill="${c}" font-size="13" font-weight="600">${t}</text><text x="${W-58}" y="${y+13}" fill="${c}" font-size="13">${Math.round(v)}%</text>`;
+ s+=lab(y1,'Today’s',122,'#ffa798')+(same?'':lab(y2,'Yours',a[10],'#e6f5c8'));
+ e.setAttribute('viewBox',`0 0 ${W} ${H}`);e.innerHTML=s;
+}
+function home(){
+ const w=Math.max(0,+$('wage').value.replace(/[^\d.]/g,'')||0),j=+$('fs').value,ti=Math.max(0,w-16100*j),f=j>1?'j':'s';
+ const line=[3e5,1e5,2e4][+S.sel.sur]*j;
+ const x=taxOn(S.br,f,ti)-taxOn(LB,f,ti)+Math.max(0,w-line)*S.tax.sur/100+w*S.tax.pt/100+(S.sel.cap!=='0'?Math.max(0,w-192300)*.062:0);
+ $('hhout').textContent=Math.abs(x)<1?'No direct tax change':`$${f0(Math.abs(x))} ${x>0?'more':'less'} tax a year`;
+ $('hhsub').textContent=Math.abs(x)<1?'Your plan leaves this household’s own tax bill alone.':`${(Math.abs(x)/w*100).toFixed(1)}% of wages, about $${f0(Math.abs(x)/12)} a month.${S.sel.cap!=='0'&&w>192300?' The employer pays a matching amount on pay above $192,300.':''}`;
+}
+/* ---------- events ---------- */
+const save=()=>{try{localStorage.setItem('budget-plan',JSON.stringify(S))}catch{}};
+const commit=()=>{const n=JSON.stringify(S);if(n!==last){hist.push(last);if(hist.length>60)hist.shift();last=n;save()}render()};
+const tidy=()=>{S.br.sort(ord);last=JSON.stringify(S);save();render()}; // reorder only once editing has left the list
+const num=(v,lo,hi)=>Math.min(hi,Math.max(lo,parseFloat(v)||0));
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+ if(t.id==='wage'||t.id==='fs')return home();
+ if(d.c)S.cut[d.c]=num(t.value,-100,100);else if(d.m){const x=LN.find(l=>l.id===d.m);S.cut[d.m]=num(num(t.value,-x.b,x.b)/x.b*100,-100,100)}
+ else if(d.b){const b=S.br.find(x=>x.id===d.b);if(!b)return;b[d.f]=d.f==='r'?num(t.value,0,70):num(t.value.replace(/[^\d.]/g,''),0,1e9)}
+ else if(d.t)S.tax[d.t]=num(t.value,R[d.t].min,R[d.t].max)
+ else if(d.s)S.sel[d.s]=t.value;else if(d.k){if(t.checked)S.on[d.k]=1;else delete S.on[d.k]}
+ else if(d.o){if(t.checked){if(d.g)document.querySelectorAll(`[data-g="${d.g}"]`).forEach(c=>delete S.opt[c.dataset.o]);S.opt[d.o]=1}else delete S.opt[d.o]}else return;
+ render()});
+document.addEventListener('change',e=>{if(e.target.id==='wage')e.target.value=f0(+e.target.value.replace(/[^\d.]/g,'')||0);commit()});
+document.addEventListener('focusout',e=>{if(e.target.type==='number'||e.target.dataset?.b)setTimeout(render);
+ const box=$('brs');if(box.contains(e.target)&&e.relatedTarget&&!box.contains(e.relatedTarget))setTimeout(tidy)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.d){const x=$('d-'+d.d);x.hidden=!x.hidden;b.setAttribute('aria-expanded',!x.hidden)}
+ else if(d.p){S=blank();PRE[d.p][1](S);commit()}
+ else if(d.all){S.br.forEach(b=>b.r=num(b.r+ +d.all,0,70));commit()}
+ else if(d.rm){S.br=S.br.filter(x=>x.id!==d.rm).sort(ord);commit();$('bradd').focus()}
+ else if(b.id==='bredit'){ed=!ed;tidy()}
+ else if(b.id==='brlaw'){S.br=lawBr();commit();$('bradd').focus()}
+ else if(b.id==='bradd'){const t=at(S.br,'s',1e15),s=Math.max(1e6,t.s*2),id='n'+Date.now();S.br.push({id,r:Math.min(70,t.r+3),s,j:Math.max(s*2,at(S.br,'j',1e15).j*2)});ed=true;commit();$('s-'+id).focus()}
+ else if(b.id==='reset'){S=blank();commit()}
+ else if(b.id==='undo'&&hist.length){last=hist.pop();load(JSON.parse(last));save();render()}
+ else if(b.id==='copy'){const t=`My plan for the US budget\n${P.plan.map(p=>`- ${p[0]}: ${p[1]<0?'−':''}${B1(p[1])}`).join('\n')||'- No changes'}${brChanged()?'\nBrackets (single / joint): '+S.br.map(b=>`${+b.r.toFixed(2)}% above $${f0(b.s)} / $${f0(b.j)}`).join('; '):''}\nTotal: ${P.cuts<0?'−':''}${B(P.cuts)} in cuts, ${P.tax<0?'−':''}${B(P.tax)} in taxes\n${P.left>3?`Deficit left: ${B(P.left)} (from $1,992B)`:P.left<-3?`Surplus: ${B(P.left)}`:'Balanced'}`;
+  const say=m=>{b.textContent=m;setTimeout(()=>b.textContent='Copy plan as text',1800)};(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>say('Copied'),()=>say('Copy was blocked'))}
+});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,w:$('wage').value,f:$('fs').value}));
+const start=o=>{let s=o&&o.S;if(!s)try{s=JSON.parse(localStorage.getItem('budget-plan'))}catch{}if(s)load(s);if(o&&o.w){$('wage').value=o.w;$('fs').value=o.f}last=JSON.stringify(S);render()};
+start();if(hot?.ready)hot.ready(start);else if(hot?.data)start(hot.data);
+const ro=new ResizeObserver(()=>P.plan&&render());ro.observe($('debt'));
+}
+</script>
+</body>
+</html>
